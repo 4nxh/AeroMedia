@@ -12,9 +12,8 @@ The player sits beside a live camera feed. As you move your hand, AeroMedia trac
 | Closed fist | Pause |
 | Pinch | Volume, based on how far apart your thumb and index finger are |
 | Pointing | Skip forward 10 seconds |
-| Peace sign | Skip backward 10 seconds |
 
-A gesture library in the header menu lists every gesture and what it does, and the on screen instructions keep the basics visible while you use the player.
+A gesture library in the header menu lists the gestures, and the on screen instructions keep the basics visible while you use the player. The peace sign is recognised by the tracker and listed in the library, but it is not wired to skip backward in the player yet.
 
 ## Features
 
