@@ -278,13 +278,13 @@ export const useHandGesture = (
         });
 
         hands.onResults(onResults);
-        await hands.initialize();
-
+        // Do not await initialize(): it can hang on some networks while
+        // fetching model files. MediaPipe loads lazily on first frame.
         handsRef.current = hands;
         setIsLoading(false);
       } catch (err) {
         console.error("Failed to initialize MediaPipe Hands:", err);
-        setError("Failed to initialize hand detection");
+        setError("Hand tracking failed to load. Check your connection and refresh.");
         setIsLoading(false);
       }
     };
