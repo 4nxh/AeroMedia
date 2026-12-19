@@ -1,8 +1,10 @@
 # AeroMedia
 
-AeroMedia is a gesture controlled media player that runs in the browser. Instead of reaching for the mouse, you control video playback with hand gestures in front of your webcam.
+AeroMedia is a gesture controlled media player that runs in the browser. Instead of reaching for the mouse, you control video playback with hand gestures in front of your webcam. It is built for the moments when touching a screen is awkward, like cooking with messy hands, following a workout, or watching a lecture from across the room.
 
-The player sits beside a live camera feed. As you move your hand, AeroMedia tracks it, recognises the gesture, and turns it into a playback action. The camera panel shows the tracked hand landmarks, the gesture it currently sees, and the detection frame rate, so you can tell at a glance whether tracking is working.
+Live demo: https://aero-media-swart.vercel.app
+
+The player sits beside a live camera feed. As you move your hand, AeroMedia recognises the gesture and turns it into a playback action. The guide beside the player lights up with the gesture it currently sees, and a large label flashes on the video when an action registers, so you can tell from a distance that it worked.
 
 ## Gestures
 
@@ -12,21 +14,22 @@ The player sits beside a live camera feed. As you move your hand, AeroMedia trac
 | Closed fist | Pause |
 | Pinch | Volume, based on how far apart your thumb and index finger are |
 | Pointing | Skip forward 10 seconds |
+| Peace sign | Skip back 10 seconds |
 
-A gesture library in the header menu lists the gestures, and the on screen instructions keep the basics visible while you use the player. The peace sign is recognised by the tracker and listed in the library, but it is not wired to skip backward in the player yet.
+Each pose fires once. Drop your hand and show the gesture again to repeat it, so holding a pose up does not trigger play or skip over and over.
 
 ## Features
 
-- **Hand tracking in the browser** using MediaPipe Hands, with the hand skeleton drawn over the mirrored camera feed
-- **Pinch volume control** that maps the distance between your thumb and index finger to the volume level
+- **Trained gesture recognition** with the MediaPipe Gesture Recognizer, which classifies open palm, closed fist, pointing, and peace sign directly with a confidence score instead of guessing from finger angles
+- **Pinch volume control** measured against your hand size, so it works whether you sit near or far from the camera, and a fully closed pinch stays a pinch instead of turning into a fist pause
 - **Your own videos** through the upload button, played locally in the browser, with a sample video loaded by default
-- **Standard playback controls** as a fallback, including play and pause, seeking, volume, and skip forward and backward
-- **Live tracking status** with a waiting or live indicator, the current gesture name, and frames per second
-- **Light and dark themes** with a toggle in the header
+- **Playback controls** for play and pause, seeking, volume, skip forward and back, speed from 0.5x to 2x, fullscreen, and picture in picture
+- **Keyboard fallback** with space to play or pause, arrows to seek and set volume, S for speed, F for fullscreen, I for picture in picture, and M to mute
+- **Camera that starts when you ask** through an Enable camera button, with clear messages if permission is blocked or the camera is busy in another app
 
 ## How it works
 
-The webcam feed is processed frame by frame by MediaPipe Hands, which returns 21 hand landmarks. AeroMedia classifies those landmarks into gestures by checking which fingers are extended and measuring the pinch distance between the thumb and index finger. The recognised gesture is then applied to the video element, so an open palm starts playback, a fist pauses it, pointing jumps ahead, and pinching sets the volume.
+The webcam feed is processed frame by frame in the browser. The MediaPipe Gesture Recognizer returns the gesture it sees and how confident it is, and AeroMedia only accepts a gesture above a confidence threshold that holds for a few frames, so single frame misreads do not fire actions. Pinch is measured from the hand landmarks the same model returns. The recognised gesture is then applied to the video element.
 
 Everything runs on your device. The camera feed is used for gesture recognition in the browser and is not uploaded anywhere.
 
@@ -37,10 +40,10 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints and allow camera access when the browser asks. Good lighting and keeping your whole hand in frame make recognition much more reliable.
+Open the URL Vite prints, click Enable camera, and allow camera access when the browser asks. Good lighting and keeping your whole hand in frame make recognition much more reliable.
 
 ## Tech stack
 
 - **Frontend:** React, TypeScript, and Vite
-- **Hand tracking:** MediaPipe Hands and MediaPipe Camera Utils
+- **Hand tracking:** MediaPipe Tasks Vision Gesture Recognizer
 - **UI:** Tailwind CSS, shadcn/ui components, and Lucide icons
