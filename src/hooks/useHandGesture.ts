@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Hands, Results, NormalizedLandmarkList } from "@mediapipe/hands";
+import * as HandsModule from "@mediapipe/hands";
+import type { Results, NormalizedLandmarkList } from "@mediapipe/hands";
+
+// The MediaPipe bundle registers Hands on the global scope instead of
+// exporting it as an ES module, so resolve it defensively.
+const Hands: any = (HandsModule as any).Hands ?? (globalThis as any).Hands;
 import { Camera } from "@mediapipe/camera_utils";
 
 export type GestureType =
@@ -148,7 +153,7 @@ export const useHandGesture = (
   const [fps, setFps] = useState(0);
   const [pinchDistance, setPinchDistance] = useState(0.5);
 
-  const handsRef = useRef<Hands | null>(null);
+  const handsRef = useRef<any>(null);
   const cameraRef = useRef<Camera | null>(null);
   const frameCountRef = useRef(0);
   const lastFpsUpdateRef = useRef(Date.now());
