@@ -18,7 +18,8 @@ interface HandGestureResult {
   error: string | null;
   fps: number;
   pinchDistance: number; // 0-1 value for volume control
-  startCamera: () => void;
+  startCamera: () => Promise<void>;
+  cameraOn: boolean;
   stopCamera: () => void;
 }
 
@@ -265,7 +266,7 @@ export const useHandGesture = (
       try {
         const hands = new Hands({
           locateFile: (file) => {
-            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`;
           },
         });
 
@@ -297,38 +298,50 @@ export const useHandGesture = (
     };
   }, [onResults]);
 
-  // Start camera
-  const startCamera = useCallback(() => {
+  // Start camera. Ask for the stream directly so permission errors are
+  // clear, then feed frames to MediaPipe ourselves.
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number>(0);
+  const [cameraOn, setCameraOn] = useState(false);
+
+  const startCamera = useCallback(async () => {
     const video = videoRef.current;
-    const hands = handsRef.current;
-
-    if (!video || !hands) {
-      setError("Video element or hands not ready");
-      return;
-    }
-
+    if (!video) { setError("Camera view is not ready yet"); return; }
+    if (!handsRef.current) { setError("Hand tracking is still loading, try again in a moment"); return; }
     try {
-      const camera = new Camera(video, {
-        onFrame: async () => {
-          if (handsRef.current && videoRef.current) {
-            await handsRef.current.send({ image: videoRef.current });
-          }
-        },
-        width: 640,
-        height: 480,
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+        audio: false,
       });
-
-      camera.start();
-      cameraRef.current = camera;
+      streamRef.current = stream;
+      video.srcObject = stream;
+      await video.play();
       setError(null);
-    } catch (err) {
+      setCameraOn(true);
+      const pump = async () => {
+        if (!streamRef.current) return;
+        if (handsRef.current && video.readyState >= 2) {
+          try { await handsRef.current.send({ image: video }); } catch { /* frame dropped */ }
+        }
+        rafRef.current = requestAnimationFrame(pump);
+      };
+      pump();
+    } catch (err: any) {
       console.error("Failed to start camera:", err);
-      setError("Failed to access camera. Please check permissions.");
+      if (err?.name === "NotAllowedError") setError("Camera permission was blocked. Allow camera access in the address bar, then press Enable camera.");
+      else if (err?.name === "NotFoundError") setError("No camera was found on this device.");
+      else if (err?.name === "NotReadableError") setError("Your camera is busy in another app. Close it there, then press Enable camera.");
+      else setError("Could not start the camera. Check permissions and press Enable camera.");
+      setCameraOn(false);
     }
   }, [videoRef]);
 
   // Stop camera
   const stopCamera = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraOn(false);
     if (cameraRef.current) {
       cameraRef.current.stop();
       cameraRef.current = null;
@@ -348,6 +361,7 @@ export const useHandGesture = (
     pinchDistance,
     startCamera,
     stopCamera,
+    cameraOn,
   };
 };
 

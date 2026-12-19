@@ -17,14 +17,9 @@ const Index = () => {
     fps,
     pinchDistance,
     startCamera,
+    cameraOn,
   } = useHandGesture(videoRef, canvasRef);
 
-  // Auto-start camera when hook is ready
-  useEffect(() => {
-    if (!isLoading && !error) {
-      startCamera();
-    }
-  }, [isLoading, error, startCamera]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -50,6 +45,8 @@ const Index = () => {
               error={error}
               fps={fps}
               gesture={gesture}
+              cameraOn={cameraOn}
+              onEnableCamera={startCamera}
             />
 
             <div className="rounded-xl border border-border bg-card p-4">

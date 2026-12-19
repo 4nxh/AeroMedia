@@ -1,6 +1,7 @@
 
 import { forwardRef } from "react";
 import { Camera, Loader2, Wifi, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { GestureType } from "@/hooks/useHandGesture";
 
 interface CameraFeedProps {
@@ -11,10 +12,12 @@ interface CameraFeedProps {
   error: string | null;
   fps: number;
   gesture: GestureType;
+  cameraOn?: boolean;
+  onEnableCamera?: () => void;
 }
 
 const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(
-  ({ videoRef, canvasRef, isDetecting, isLoading, error, fps, gesture }, ref) => {
+  ({ videoRef, canvasRef, isDetecting, isLoading, error, fps, gesture, cameraOn, onEnableCamera }, ref) => {
     return (
       <div
         ref={ref}
@@ -46,14 +49,19 @@ const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(
             style={{ transform: "scaleX(-1)" }}
           />
 
-          {(isLoading || error) && (
+          {(!cameraOn || isLoading || error) && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm">
               {isLoading ? (
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
               ) : (
                 <WifiOff className="h-8 w-8 text-destructive" />
               )}
-              <p className="mt-2 text-sm text-muted-foreground">{error || "Initializing..."}</p>
+              <p className="mt-2 max-w-xs text-center text-sm text-muted-foreground">{error || (isLoading ? "Loading hand tracking..." : "Camera is off. Enable it to control playback with gestures.")}</p>
+              {!isLoading && onEnableCamera && (
+                <Button size="sm" className="mt-3" onClick={onEnableCamera}>
+                  <Camera className="h-4 w-4 mr-2" /> Enable camera
+                </Button>
+              )}
             </div>
           )}
         </div>
