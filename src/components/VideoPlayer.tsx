@@ -10,7 +10,10 @@ import {
     Upload,
     Plus,
     X,
-    Film
+    Film,
+    Maximize,
+    PictureInPicture2,
+    Gauge
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -43,6 +46,18 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
         const [currentTime, setCurrentTime] = useState(0);
         const [duration, setDuration] = useState(0);
         const [showControls, setShowControls] = useState(true);
+        const [speed, setSpeed] = useState(1);
+        const [feedback, setFeedback] = useState<string | null>(null);
+        const containerRef = useRef<HTMLDivElement>(null);
+        const lastGestureRef = useRef<string>("No Hand");
+        const lastActionAtRef = useRef(0);
+        const feedbackTimerRef = useRef<number | undefined>(undefined);
+
+        const flash = useCallback((label: string) => {
+            setFeedback(label);
+            window.clearTimeout(feedbackTimerRef.current);
+            feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 900);
+        }, []);
         const [height, setHeight] = useState("auto");
 
         // Media upload states
@@ -74,17 +89,74 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
             },
         }));
 
-        // Handle gestures (simplified for revert)
+        // Gestures fire once per pose, with a cooldown, so holding a
+        // gesture does not trigger the action over and over.
         useEffect(() => {
-            if (!videoRef.current) return;
-            if (gesture === "Open Palm") videoRef.current.play();
-            if (gesture === "Closed Fist") videoRef.current.pause();
-            if (gesture === "Pointing") videoRef.current.currentTime += 10;
+            const video = videoRef.current;
+            if (!video) return;
             if (gesture === "Pinch") {
-                videoRef.current.volume = Math.min(1, Math.max(0, pinchDistance));
-                setVolume(videoRef.current.volume);
+                video.volume = Math.min(1, Math.max(0, pinchDistance));
+                setVolume(video.volume);
+                lastGestureRef.current = gesture;
+                return;
             }
-        }, [gesture, pinchDistance]);
+            if (gesture === "No Hand") {
+                lastGestureRef.current = gesture;
+                return;
+            }
+            const now = Date.now();
+            if (gesture === lastGestureRef.current) return;
+            if (now - lastActionAtRef.current < 1200) return;
+            lastGestureRef.current = gesture;
+            lastActionAtRef.current = now;
+            if (gesture === "Open Palm") { video.play(); flash("Play"); }
+            if (gesture === "Closed Fist") { video.pause(); flash("Pause"); }
+            if (gesture === "Pointing") { video.currentTime += 10; flash("+10s"); }
+            if (gesture === "Peace Sign") { video.currentTime = Math.max(0, video.currentTime - 10); flash("-10s"); }
+        }, [gesture, pinchDistance, flash]);
+
+        const cycleSpeed = useCallback(() => {
+            const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+            const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+            setSpeed(next);
+            if (videoRef.current) videoRef.current.playbackRate = next;
+            flash(next + "x speed");
+        }, [speed, flash]);
+
+        const toggleFullscreen = useCallback(() => {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else containerRef.current?.requestFullscreen();
+        }, []);
+
+        const togglePiP = useCallback(async () => {
+            const video = videoRef.current as any;
+            if (!video) return;
+            try {
+                if (document.pictureInPictureElement) await document.exitPictureInPicture();
+                else await video.requestPictureInPicture();
+            } catch { flash("Picture in picture unavailable"); }
+        }, [flash]);
+
+        // Keyboard fallback for when the camera is off or hands are busy.
+        useEffect(() => {
+            const onKey = (e: KeyboardEvent) => {
+                const tag = (e.target as HTMLElement)?.tagName;
+                if (tag === "INPUT" || tag === "TEXTAREA") return;
+                const video = videoRef.current;
+                if (!video) return;
+                if (e.code === "Space" || e.key === "k") { e.preventDefault(); togglePlay(); }
+                else if (e.key === "ArrowRight" || e.key === "l") { video.currentTime += 10; flash("+10s"); }
+                else if (e.key === "ArrowLeft" || e.key === "j") { video.currentTime = Math.max(0, video.currentTime - 10); flash("-10s"); }
+                else if (e.key === "ArrowUp") { video.volume = Math.min(1, video.volume + 0.1); setVolume(video.volume); }
+                else if (e.key === "ArrowDown") { video.volume = Math.max(0, video.volume - 0.1); setVolume(video.volume); }
+                else if (e.key === "f") toggleFullscreen();
+                else if (e.key === "i") togglePiP();
+                else if (e.key === "s") cycleSpeed();
+                else if (e.key === "m") { video.muted = !video.muted; flash(video.muted ? "Muted" : "Unmuted"); }
+            };
+            window.addEventListener("keydown", onKey);
+            return () => window.removeEventListener("keydown", onKey);
+        }, [flash, cycleSpeed, toggleFullscreen, togglePiP]);
 
         const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
             const file = e.target.files?.[0];
@@ -108,6 +180,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
 
         return (
             <div
+                ref={containerRef}
                 className="relative overflow-hidden rounded-xl border border-border bg-black shadow-lg"
                 onMouseEnter={() => setShowControls(true)}
                 onMouseLeave={() => setShowControls(false)}
@@ -122,6 +195,12 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
                     onPlay={() => setIsPlaying(true)}
                     onPause={() => setIsPlaying(false)}
                 />
+
+                {feedback && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <span className="rounded-full bg-black/70 px-6 py-3 text-2xl font-semibold text-white">{feedback}</span>
+                    </div>
+                )}
 
                 {/* Overlays */}
                 <div
@@ -140,9 +219,24 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
                                 <Button variant="ghost" size="icon" onClick={togglePlay} className="text-white hover:text-white/80">
                                     {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
                                 </Button>
+                                <Button variant="ghost" size="icon" aria-label="Back 10 seconds" onClick={() => { if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10); flash("-10s"); }} className="text-white hover:text-white/80">
+                                    <SkipBack className="h-5 w-5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" aria-label="Forward 10 seconds" onClick={() => { if (videoRef.current) videoRef.current.currentTime += 10; flash("+10s"); }} className="text-white hover:text-white/80">
+                                    <SkipForward className="h-5 w-5" />
+                                </Button>
                                 <span className="text-sm font-mono">{formatTime(currentTime)} / {formatTime(duration)}</span>
                             </div>
                             <div className="flex items-center gap-2">
+                                <Button variant="ghost" size="sm" aria-label="Playback speed" onClick={cycleSpeed} className="text-white hover:text-white/80">
+                                    <Gauge className="h-4 w-4 mr-1" />{speed}x
+                                </Button>
+                                <Button variant="ghost" size="icon" aria-label="Picture in picture" onClick={togglePiP} className="text-white hover:text-white/80">
+                                    <PictureInPicture2 className="h-5 w-5" />
+                                </Button>
+                                <Button variant="ghost" size="icon" aria-label="Fullscreen" onClick={toggleFullscreen} className="text-white hover:text-white/80">
+                                    <Maximize className="h-5 w-5" />
+                                </Button>
                                 <Volume2 className="h-4 w-4" />
                                 <div className="w-24">
                                     <Slider

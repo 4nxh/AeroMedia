@@ -58,7 +58,9 @@ const Index = () => {
                 <li>Show ✋ for Play</li>
                 <li>Show ✊ for Pause</li>
                 <li>Use pinch 🤏 for Volume</li>
-                <li>Point ☝️ to Skip</li>
+                <li>Point ☝️ to skip forward 10s</li>
+                <li>Peace ✌️ to skip back 10s</li>
+                <li>Keys: space play, arrows seek, S speed, F fullscreen, I mini player, M mute</li>
               </ul>
             </div>
           </div>
