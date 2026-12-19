@@ -104,8 +104,12 @@ const classifyGesture = (landmarks: NormalizedLandmarkList): { gesture: GestureT
   // Check for pinch first
   const pinchResult = detectPinch(landmarks);
 
-  // Pinch gesture: thumb and index close, others closed
-  if (thumb && index && !middle && !ring && !pinky) {
+  // Pinch first, before fist: when the pinch closes fully the fingers
+  // fold and it looks like a fist, which used to pause the video.
+  // Thumb and index tips close together with ring and pinky down is a
+  // pinch at any angle, even if the thumb reads as not extended.
+  const pinchGap = getDistance(landmarks, 4, 8);
+  if (pinchGap < 0.18 && !ring && !pinky && !(index && middle)) {
     return {
       gesture: "Pinch",
       pinchDistance: pinchResult.distance
